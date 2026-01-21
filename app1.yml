@@ -1,0 +1,130 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: "1"
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"app1"},"name":"app1","namespace":"namespace-app1"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"app1"}},"template":{"metadata":{"labels":{"app":"app1"},"namespace":"namespace-app1"},"spec":{"containers":[{"command":["/bin/sh","-c","# Script que app1 ejecutará continuamente\n\nset -e\n\necho \"[app1] Iniciando cliente...\"\n\n# Esperar a que el socket de SPIRE esté disponible\necho \"[app1] Esperando socket de SPIRE...\"\nwhile [ ! -S /run/spire/sockets/agent.sock ]; do\n  echo \"[app1] Socket no disponible, esperando...\"\n  sleep 1\ndone\necho \"[app1] ✓ Socket disponible\"\n\n# Esperar a que app2 esté listo\necho \"[app1] Esperando a que app2 esté listo...\"\nwhile ! nc -z app2.namespace-app2.svc.cluster.local 8080 2\u003e/dev/null; do\n  echo \"[app1] app2 no está disponible, esperando...\"\n  sleep 1\ndone\necho \"[app1] ✓ app2 disponible\"\n\n# Loop de intentos de conexión\nCONTADOR=0\nwhile true; do\n  CONTADOR=$((CONTADOR + 1))\n  echo \"\"\n  echo \"[app1] Intento #$CONTADOR de conexión a app2...\"\n  \n  # FUNDAMENTO DEL COMANDO:\n  # -k: acepta certificados autofirmados (para esta PoC)\n  # --cacert: CA para validar el servidor\n  # --cert: certificado del cliente (mTLS)\n  # --key: clave privada del cliente (mTLS)\n  # https://app2:8080: destino con HTTPS obligatorio\n  \n  if curl -v \\\n    -k \\\n    --connect-timeout 5 \\\n    --max-time 10 \\\n    https://app2.namespace-app2.svc.cluster.local:8080 2\u003e\u00261; then\n    \n    echo \"[app1] ✓ Conexión exitosa\"\n    echo \"[app1] SPIRE mTLS está funcionando correctamente\"\n    \n  else\n    RESULTADO=$?\n    echo \"[app1] ✗ Error en conexión (código: $RESULTADO)\"\n    echo \"[app1] Razones posibles:\"\n    echo \"      - app2 aún no está listo\"\n    echo \"      - Certificados no están disponibles\"\n    echo \"      - Error en validación de certificados\"\n  fi\n  \n  echo \"[app1] Esperando 10 segundos antes del próximo intento...\"\n  sleep 10\ndone\n"],"env":[{"name":"NAMESPACE","valueFrom":{"fieldRef":{"fieldPath":"metadata.namespace"}}},{"name":"POD_NAME","valueFrom":{"fieldRef":{"fieldPath":"metadata.name"}}}],"image":"curlimages/curl:latest","name":"app1","resources":{"limits":{"cpu":"200m","memory":"256Mi"},"requests":{"cpu":"100m","memory":"128Mi"}},"startupProbe":{"exec":{"command":["/bin/sh","-c","test -S /run/spire/sockets/agent.sock"]},"failureThreshold":30,"initialDelaySeconds":5,"periodSeconds":2},"volumeMounts":[{"mountPath":"/run/spire/sockets","name":"spire-agent-socket","readOnly":false}]}],"restartPolicy":"Always","serviceAccountName":"app1","volumes":[{"hostPath":{"path":"/run/spire/sockets","type":"Directory"},"name":"spire-agent-socket"}]}}}}
+  creationTimestamp: "2026-01-14T21:27:43Z"
+  generation: 1
+  labels:
+    app: app1
+  name: app1
+  namespace: namespace-app1
+  resourceVersion: "20747461"
+  uid: c08b31e5-ee7e-4dd0-8875-871f0a463d28
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: app1
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      creationTimestamp: null
+      labels:
+        app: app1
+      namespace: namespace-app1
+    spec:
+      containers:
+      - command:
+        - /bin/sh
+        - -c
+        - "# Script que app1 ejecutará continuamente\n\nset -e\n\necho \"[app1] Iniciando
+          cliente...\"\n\n# Esperar a que el socket de SPIRE esté disponible\necho
+          \"[app1] Esperando socket de SPIRE...\"\nwhile [ ! -S /run/spire/sockets/agent.sock
+          ]; do\n  echo \"[app1] Socket no disponible, esperando...\"\n  sleep 1\ndone\necho
+          \"[app1] ✓ Socket disponible\"\n\n# Esperar a que app2 esté listo\necho
+          \"[app1] Esperando a que app2 esté listo...\"\nwhile ! nc -z app2.namespace-app2.svc.cluster.local
+          8080 2>/dev/null; do\n  echo \"[app1] app2 no está disponible, esperando...\"\n
+          \ sleep 1\ndone\necho \"[app1] ✓ app2 disponible\"\n\n# Loop de intentos
+          de conexión\nCONTADOR=0\nwhile true; do\n  CONTADOR=$((CONTADOR + 1))\n
+          \ echo \"\"\n  echo \"[app1] Intento #$CONTADOR de conexión a app2...\"\n
+          \ \n  # FUNDAMENTO DEL COMANDO:\n  # -k: acepta certificados autofirmados
+          (para esta PoC)\n  # --cacert: CA para validar el servidor\n  # --cert:
+          certificado del cliente (mTLS)\n  # --key: clave privada del cliente (mTLS)\n
+          \ # https://app2:8080: destino con HTTPS obligatorio\n  \n  if curl -v \\\n
+          \   -k \\\n    --connect-timeout 5 \\\n    --max-time 10 \\\n    https://app2.namespace-app2.svc.cluster.local:8080
+          2>&1; then\n    \n    echo \"[app1] ✓ Conexión exitosa\"\n    echo \"[app1]
+          SPIRE mTLS está funcionando correctamente\"\n    \n  else\n    RESULTADO=$?\n
+          \   echo \"[app1] ✗ Error en conexión (código: $RESULTADO)\"\n    echo \"[app1]
+          Razones posibles:\"\n    echo \"      - app2 aún no está listo\"\n    echo
+          \"      - Certificados no están disponibles\"\n    echo \"      - Error
+          en validación de certificados\"\n  fi\n  \n  echo \"[app1] Esperando 10
+          segundos antes del próximo intento...\"\n  sleep 10\ndone\n"
+        env:
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.namespace
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: metadata.name
+        - name: SPIRE_AGENT_SOCKET
+          value: /run/spire/sockets/agent.sock
+        image: curlimages/curl:latest
+        imagePullPolicy: Always
+        name: app1
+        resources:
+          limits:
+            cpu: 200m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        startupProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - test -S /run/spire/sockets/agent.sock
+          failureThreshold: 30
+          initialDelaySeconds: 5
+          periodSeconds: 2
+          successThreshold: 1
+          timeoutSeconds: 1
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /run/spire/sockets
+          name: spire-agent-socket
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: app1
+      serviceAccountName: app1
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - hostPath:
+          path: /run/spire/sockets
+          type: Directory
+        name: spire-agent-socket
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2026-01-14T21:27:43Z"
+    lastUpdateTime: "2026-01-14T21:27:50Z"
+    message: ReplicaSet "app1-588cb697d8" has successfully progressed.
+    reason: NewReplicaSetAvailable
+    status: "True"
+    type: Progressing
+  - lastTransitionTime: "2026-01-19T13:39:17Z"
+    lastUpdateTime: "2026-01-19T13:39:17Z"
+    message: Deployment has minimum availability.
+    reason: MinimumReplicasAvailable
+    status: "True"
+    type: Available
+  observedGeneration: 1
+  readyReplicas: 1
+  replicas: 1
+  updatedReplicas: 1

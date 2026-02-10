@@ -1,0 +1,62 @@
+# Herramientas para visualizar y verificar mTLS
+# Incluye: logs detallados, métricas, y comandos de verificación
+
+---
+# EnvoyFilter para habilitar logs detallados de mTLS en el Gateway
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: mtls-debug-logs
+  namespace: istio-system
+spec:
+  workloadSelector:
+    labels:
+      istio: ingressgateway
+  configPatches:
+  - applyTo: HTTP_FILTER
+    match:
+      context: GATEWAY
+      listener:
+        filterChain:
+          filter:
+            name: "envoy.filters.network.http_connection_manager"
+    patch:
+      operation: INSERT_BEFORE
+      value:
+        name: envoy.filters.http.wasm
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm
+          config:
+            name: "mtls_logger"
+            root_id: "mtls_logger"
+            vm_config:
+              vm_id: "mtls_logger"
+              runtime: "envoy.wasm.runtime.null"
+              code:
+                local:
+                  inline_string: |
+                    const MTLS_LOGGER = {
+                      onRequestHeaders() {
+                        const cert = this.getRequestHeader("x-forwarded-client-cert");
+                        if (cert) {
+                          console.log("mTLS Certificate detected:", cert.substring(0, 100) + "...");
+                        }
+                        return 0;
+                      }
+                    };
+
+---
+# ServiceMonitor para Prometheus (si está disponible)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: istio-mtls-metrics
+  namespace: istio-system
+spec:
+  selector:
+    matchLabels:
+      app: istio-ingressgateway
+  endpoints:
+  - port: http-monitoring
+    interval: 30s
+    path: /stats/prometheus

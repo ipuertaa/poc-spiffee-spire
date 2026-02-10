@@ -1,0 +1,28 @@
+# VirtualService para enrutar tráfico del NLB al servicio 2048
+# DNS: 2048.pocarqnube.com
+# Gateway: nlb-gateway
+# Namespace: istio-system (mismo que el Gateway)
+
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: vs-2048-nlb
+  namespace: istio-system
+spec:
+  hosts:
+  - "2048.pocarqnube.com"
+  gateways:
+  - nlb-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /
+    route:
+    - destination:
+        host: service-2048.game-2048.svc.cluster.local
+        port:
+          number: 80
+      headers:
+        response:
+          add:
+            x-served-by: "istio-mtls-spire"

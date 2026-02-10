@@ -1,0 +1,34 @@
+# Gateway de Istio para el NLB
+# Puerto 80: HTTP normal
+# Puerto 443: HTTPS con mTLS usando certificados SPIRE
+# DNS: 2048.pocarqnube.com
+# Trust Domain: example.org
+
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: nlb-gateway
+  namespace: istio-system
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+  # Puerto 80 - HTTP normal
+  - port:
+      number: 8080
+      name: http
+      protocol: HTTP
+    hosts:
+    - "2048.pocarqnube.com"
+    - "*.pocarqnube.com"
+  
+  # Puerto 443 - HTTPS con mTLS usando certificados SPIRE
+  - port:
+      number: 8443
+      name: https
+      protocol: HTTPS
+    hosts:
+    - "2048.pocarqnube.com"
+    - "*.pocarqnube.com"
+    tls:
+      mode: ISTIO_MUTUAL  # mTLS con certificados SPIRE

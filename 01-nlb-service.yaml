@@ -1,0 +1,52 @@
+# NLB para exponer Istio Ingress Gateway
+# Escenario: Mismo cluster, comunicación entre namespaces via NLB
+# Configuración empresarial: Puertos 80 y 443
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: istio-ingressgateway-nlb
+  namespace: istio-system
+  annotations:
+    # NLB moderno (recomendado por AWS)
+    service.beta.kubernetes.io/aws-load-balancer-type: "external"
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+    
+    # Externo para POC (cambiar a "internal" en producción)
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+    
+    # Subnets públicas (cambiar a privadas en producción)
+    service.beta.kubernetes.io/aws-load-balancer-subnets: "subnet-0e55df4e13b031093,subnet-0e8832471c478e2c9,subnet-02d2237fa444d93ad"
+    
+    # Cross-zone load balancing para alta disponibilidad
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+    
+    # Tags para organización
+    service.beta.kubernetes.io/aws-load-balancer-additional-resource-tags: "Environment=poc,Project=mtls-nlb,Type=external"
+    
+    # Health check usando el endpoint de Istio
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol: "HTTP"
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-port: "15021"
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-path: "/healthz/ready"
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-interval: "10"
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-timeout: "6"
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-healthy-threshold: "2"
+    service.beta.kubernetes.io/aws-load-balancer-healthcheck-unhealthy-threshold: "2"
+spec:
+  type: LoadBalancer
+  selector:
+    app: istio-ingressgateway
+    istio: ingressgateway
+  ports:
+  # Puerto 80 - Para redirección a HTTPS o health checks
+  - name: http
+    port: 80
+    targetPort: 8080
+    protocol: TCP
+  # Puerto 443 - Tráfico productivo con mTLS
+  - name: https
+    port: 443
+    targetPort: 8443
+    protocol: TCP
+  # Preserva la IP del cliente (importante para logs y seguridad)
+  externalTrafficPolicy: Local
